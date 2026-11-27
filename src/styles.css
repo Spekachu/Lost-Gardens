@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  .parchment-panel {
+    @apply bg-[#f6f1e7]/95 backdrop-blur-md border border-[#d6c9b2] text-[#2c241b] shadow-xl rounded-2xl;
+  }
+
+  .hud-pill {
+    @apply bg-[#1b2b20]/85 backdrop-blur-md border border-[#e7dec8]/20 text-[#f6f1e7] shadow-lg rounded-xl;
+  }
+}
