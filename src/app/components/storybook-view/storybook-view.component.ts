@@ -14,16 +14,6 @@ interface CardDetailTab {
   imports: [CommonModule],
   styles: [
     `
-      .storybook-stage {
-        perspective: 1200px;
-        transform-style: preserve-3d;
-      }
-
-      .stage-scene {
-        transform-style: preserve-3d;
-        transition: transform 180ms ease-out;
-      }
-
       @keyframes popupSpring {
         0% {
           opacity: 0;
@@ -157,14 +147,9 @@ interface CardDetailTab {
           <!-- 2.5D Pop-Up Storybook Stage -->
           <div class="lg:col-span-8 flex flex-col">
             <div
-              class="storybook-stage relative rounded-3xl overflow-hidden border-2 border-[#c8b99d] shadow-2xl bg-[#d6e9dc] min-h-[420px] sm:min-h-[470px] flex-1"
-              (mousemove)="onStageMove($event)"
-              (mouseleave)="resetParallax()"
+              class="relative rounded-3xl overflow-hidden border-2 border-[#c8b99d] shadow-2xl bg-[#d6e9dc] min-h-[420px] sm:min-h-[470px] flex-1"
             >
-              <div
-                class="stage-scene relative w-full h-full min-h-[420px] sm:min-h-[470px]"
-                [style.transform]="stageTransform()"
-              >
+              <div class="relative w-full h-full min-h-[420px] sm:min-h-[470px]">
                 <!-- SVG 2.5D Layered Botanical Diorama (Above Ground + Underground Cross-Section) -->
                 <svg
                   viewBox="0 0 900 540"
@@ -198,7 +183,7 @@ interface CardDetailTab {
                   <circle cx="760" cy="84" r="28" fill="#fff4b8" />
 
                   <!-- Soft storybook clouds -->
-                  <g [attr.transform]="parallaxOffset(0.35)" opacity="0.82">
+                  <g opacity="0.82">
                     <path
                       d="M110 88 Q125 65 152 72 Q170 52 198 68 Q222 65 232 88 Z"
                       fill="#ffffff"
@@ -210,7 +195,7 @@ interface CardDetailTab {
                   </g>
 
                   <!-- 2. Distant Rolling Hills & Cozy Village Cottage -->
-                  <g [attr.transform]="parallaxOffset(0.55)">
+                  <g>
                     <path
                       d="M0 325 Q180 240 380 285 Q620 225 900 290 L900 355 L0 355 Z"
                       [attr.fill]="hillColors().far"
@@ -292,7 +277,7 @@ interface CardDetailTab {
                   }
 
                   <!-- UNDERGROUND ROOTS FOR PLANTED SPECIES -->
-                  <g [attr.transform]="parallaxOffset(0.85)">
+                  <g>
                     <!-- Apple Spreading Roots -->
                     @if (hasSpecies('apple')) {
                       <g class="root-grow" stroke="#966c45" fill="none" stroke-linecap="round">
@@ -368,7 +353,7 @@ interface CardDetailTab {
                   />
 
                   <!-- 5. ABOVE-GROUND POP-UP FOOD FOREST PLANTS -->
-                  <g [attr.transform]="parallaxOffset(1.0)" filter="url(#paperShadow)">
+                  <g filter="url(#paperShadow)">
                     <!-- Layer 1: Heritage Apple Tree (Center Anchor) -->
                     @if (hasSpecies('apple')) {
                       <g
@@ -541,7 +526,7 @@ interface CardDetailTab {
                   </g>
 
                   <!-- 6. Foreground Story Figures (Child Wanderer + Toddlers Pip & Milo) -->
-                  <g [attr.transform]="parallaxOffset(1.2)" filter="url(#paperShadow)">
+                  <g filter="url(#paperShadow)">
                     <g transform="translate(88, 294)">
                       <!-- Child Wanderer -->
                       <ellipse cx="14" cy="54" rx="14" ry="4" fill="#1e2b1d" opacity="0.25" />
@@ -772,9 +757,6 @@ export class StorybookViewComponent {
   readonly selectedSpeciesId = signal<string>('apple');
   readonly activeTab = signal<'above' | 'below' | 'story'>('above');
 
-  readonly pointerX = signal(0);
-  readonly pointerY = signal(0);
-
   readonly selectedSpecies = computed<SpeciesDef>(
     () => SPECIES_MAP[this.selectedSpeciesId()] ?? SPECIES_LIST[0]
   );
@@ -800,12 +782,6 @@ export class StorybookViewComponent {
     const count = this.plantedIds().length;
     if (count === 0) return 22;
     return Math.min(100, 35 + count * 7 + this.synergyCount() * 5);
-  });
-
-  readonly stageTransform = computed(() => {
-    const rx = this.pointerY() * -3.5;
-    const ry = this.pointerX() * 4.5;
-    return `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
   });
 
   readonly skyColors = computed(() => {
@@ -841,26 +817,6 @@ export class StorybookViewComponent {
     if (s === 'autumn') return '#918c44';
     return this.plantedIds().length === 0 ? '#9ab366' : '#539448';
   });
-
-  parallaxOffset(depth: number): string {
-    const tx = this.pointerX() * -14 * depth;
-    const ty = this.pointerY() * -6 * depth;
-    return `translate(${tx.toFixed(1)}, ${ty.toFixed(1)})`;
-  }
-
-  onStageMove(e: MouseEvent): void {
-    const el = e.currentTarget as HTMLElement;
-    const rect = el.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    this.pointerX.set(nx);
-    this.pointerY.set(ny);
-  }
-
-  resetParallax(): void {
-    this.pointerX.set(0);
-    this.pointerY.set(0);
-  }
 
   hasSpecies(id: string): boolean {
     return this.plantedIds().includes(id);
