@@ -149,22 +149,100 @@ let cachedBundle: TextureBundle | null = null;
 export function getProceduralTextures(): TextureBundle {
   if (cachedBundle) return cachedBundle;
 
-  // 1. Lush painted Kokiri meadow grass (fBM + fine blade strokes)
-  const grassMap = makeCanvasTexture(
-    256,
-    (u, v) => {
-      const base = fbm(u, v, 4, 4, 11);
-      const blades = fbm(u * 2.5, v * 0.9, 16, 2, 23);
-      const dapples = fbm(u, v, 8, 3, 37);
-      const t = base * 0.55 + blades * 0.25 + dapples * 0.2;
-      const r = lerp(74, 134, t);
-      const g = lerp(124, 178, t);
-      const b = lerp(62, 92, t);
-      return [r, g, b];
-    },
-    10,
-    10
-  );
+  // 1. Fine-grained watercolor meadow grass with clover & wildflower specks (matching GuildCraft)
+  const grassMap = (() => {
+    const tileSize = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = tileSize;
+    canvas.height = tileSize;
+    const ctx = canvas.getContext('2d')!;
+
+    let seed = 29;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    // Soft sage-meadow base wash
+    ctx.fillStyle = '#c8dba9';
+    ctx.fillRect(0, 0, tileSize, tileSize);
+
+    const drawWrapped = (x: number, y: number, drawFn: (ox: number, oy: number) => void) => {
+      for (const dx of [-tileSize, 0, tileSize]) {
+        for (const dy of [-tileSize, 0, tileSize]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx >= -24 && nx <= tileSize + 24 && ny >= -24 && ny <= tileSize + 24) {
+            drawFn(nx, ny);
+          }
+        }
+      }
+    };
+
+    // Subtle painterly watercolor washes
+    for (let i = 0; i < 18; i++) {
+      const x = rand() * tileSize;
+      const y = rand() * tileSize;
+      const br = 24 + rand() * 38;
+      const c0 = i % 2 === 0 ? 'rgba(104, 148, 86, 0.16)' : 'rgba(224, 220, 162, 0.16)';
+      drawWrapped(x, y, (ox, oy) => {
+        const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, br);
+        g.addColorStop(0, c0);
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ox, oy, br, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // Dense fine curved watercolor grass tufts
+    for (let i = 0; i < 520; i++) {
+      const x = rand() * tileSize;
+      const y = rand() * tileSize;
+      const h1 = 4 + rand() * 4.5;
+      const lean = (rand() - 0.5) * 3;
+      const stroke =
+        i % 3 === 0
+          ? 'rgba(64, 108, 52, 0.42)'
+          : i % 3 === 1
+          ? 'rgba(92, 138, 68, 0.38)'
+          : 'rgba(122, 160, 84, 0.36)';
+      drawWrapped(x, y, (ox, oy) => {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 0.95;
+        for (let b = -1; b <= 1; b++) {
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.quadraticCurveTo(ox + b * 1.6, oy - h1 * 0.55, ox + b * 2.6 + lean, oy - h1);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // Tiny clover & wildflower specks
+    for (let i = 0; i < 75; i++) {
+      const x = rand() * tileSize;
+      const y = rand() * tileSize;
+      const r = 0.9 + rand() * 1.1;
+      const fill = i % 4 === 0 ? 'rgba(244, 210, 102, 0.72)' : 'rgba(255, 253, 244, 0.78)';
+      drawWrapped(x, y, (ox, oy) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(16, 16);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  })();
 
   const grassBump = makeCanvasTexture(
     128,

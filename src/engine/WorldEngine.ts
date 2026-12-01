@@ -8,7 +8,6 @@ import {
   createCampfireHearth,
   createCharacterMesh,
   createCreekBoulder,
-  createMeadowGrass,
   createPerimeterTree,
   createSpeciesMesh,
   createVillageHut,
@@ -348,9 +347,7 @@ export class WorldEngine {
       this.perimeterGroup.add(tree);
     }
 
-    // Instanced swaying meadow grass & wildflowers
-    const meadow = createMeadowGrass(this.sim.plots, this.sim.season);
-    this.meadowGroup.add(meadow);
+    // Ground uses the fine-grained watercolor meadow texture (no 3D grass tuft models)
 
     // Plant instances inside each GardenPlot arranged neatly by layer
     for (const plot of this.sim.plots) {

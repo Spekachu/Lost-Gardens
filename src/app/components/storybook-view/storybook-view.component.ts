@@ -77,7 +77,7 @@ interface CardDetailTab {
     `,
   ],
   template: `
-    <div class="w-full h-full overflow-y-auto bg-[#ece5d5] text-[#2c241b] pt-16 pb-10 px-4 sm:px-6">
+    <div class="w-full h-full overflow-y-auto bg-[#ece5d5] text-[#2c241b] pt-6 pb-10 px-4 sm:px-6">
       <div class="max-w-6xl mx-auto space-y-5">
         <!-- Storybook Header & Quick Presets -->
         <div class="flex flex-wrap items-end justify-between gap-4">

@@ -9,7 +9,7 @@ import { ForestSenseLens } from '../../../engine/types';
   imports: [CommonModule],
   template: `
     @if (state.snapshot(); as snap) {
-      <div class="pointer-events-none fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-3">
+      <div class="pointer-events-none absolute top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-start justify-between gap-3">
         <!-- Brand & Ecosystem Equilibrium -->
         <div class="pointer-events-auto hud-pill px-4 py-2.5 flex flex-wrap items-center gap-4">
           <div>

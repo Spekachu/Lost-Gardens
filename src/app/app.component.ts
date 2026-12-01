@@ -27,14 +27,18 @@ import { StorybookViewComponent } from './components/storybook-view/storybook-vi
     StorybookViewComponent,
   ],
   template: `
-    <div class="relative w-screen h-screen overflow-hidden">
-      <!-- Global Mode Switcher (Top Center) -->
-      <div class="fixed top-3 left-1/2 -translate-x-1/2 z-50">
-        <div class="hud-pill p-1 flex items-center gap-1 shadow-xl">
+    <div class="flex flex-col w-screen h-screen overflow-hidden bg-[#13261b]">
+      <!-- Dedicated Non-Overlapping Top Mode Bar -->
+      <div class="shrink-0 z-50 bg-[#14291d] border-b border-white/10 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <span class="font-display font-bold text-sm tracking-tight text-[#f6f1e7]">
+          Lost Gardens
+        </span>
+
+        <div class="inline-flex items-center rounded-xl bg-black/25 p-0.5 border border-white/10">
           <button
             type="button"
             (click)="setMode('storybook')"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+            class="px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
             [class]="
               mode() === 'storybook'
                 ? 'bg-[#6ac9a2] text-[#102418]'
@@ -46,7 +50,7 @@ import { StorybookViewComponent } from './components/storybook-view/storybook-vi
           <button
             type="button"
             (click)="setMode('glade3d')"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+            class="px-3 py-1 rounded-lg text-xs font-semibold transition-colors"
             [class]="
               mode() === 'glade3d'
                 ? 'bg-[#6ac9a2] text-[#102418]'
@@ -58,26 +62,28 @@ import { StorybookViewComponent } from './components/storybook-view/storybook-vi
         </div>
       </div>
 
-      <!-- MODE 1: 2.5D Illustrated Pop-Up Storybook -->
-      @if (mode() === 'storybook') {
-        <app-storybook-view />
-      }
-
-      <!-- MODE 2: Fullscreen 3D Three.js Glade -->
-      <div [class.hidden]="mode() !== 'glade3d'" class="relative w-full h-full">
-        <div #canvasHost class="w-full h-full cursor-pointer"></div>
-
-        <!-- Top HUD -->
-        <app-hud-bar />
-
-        <!-- Toast Feedback Banner -->
-        @if (state.feedbackBanner(); as msg) {
-          <div class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4">
-            <div class="hud-pill px-4 py-2 text-xs sm:text-sm font-medium text-[#f6f1e7] text-center">
-              {{ msg }}
-            </div>
-          </div>
+      <!-- Main Stage Area (never occluded by top bar) -->
+      <div class="relative flex-1 min-h-0 overflow-hidden">
+        <!-- MODE 1: 2.5D Illustrated Pop-Up Storybook -->
+        @if (mode() === 'storybook') {
+          <app-storybook-view />
         }
+
+        <!-- MODE 2: Fullscreen 3D Three.js Glade -->
+        <div [class.hidden]="mode() !== 'glade3d'" class="relative w-full h-full">
+          <div #canvasHost class="w-full h-full cursor-pointer"></div>
+
+          <!-- Top HUD -->
+          <app-hud-bar />
+
+          <!-- Toast Feedback Banner -->
+          @if (state.feedbackBanner(); as msg) {
+            <div class="absolute top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4">
+              <div class="hud-pill px-4 py-2 text-xs sm:text-sm font-medium text-[#f6f1e7] text-center">
+                {{ msg }}
+              </div>
+            </div>
+          }
 
         <!-- Toddler Chatter Bubble during Forest Walk -->
         @if (state.snapshot()?.toddlerWalkActive && state.snapshot()?.toddlerChatter; as chatter) {
@@ -167,6 +173,7 @@ import { StorybookViewComponent } from './components/storybook-view/storybook-vi
             </div>
           </div>
         }
+        </div>
       </div>
     </div>
   `,
