@@ -565,7 +565,7 @@ export class WorldEngine {
           ringIndex++;
         }
 
-        group.position.set(px, 0.08, pz);
+        group.position.set(px, 0.115, pz);
         group.userData = { swaySeed: px * 0.7 + pz * 0.4, plotId: plot.id };
         cutout.card.userData = { plotId: plot.id };
         this.plotPlantsGroup.add(group);
