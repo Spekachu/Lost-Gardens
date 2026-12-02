@@ -66,6 +66,7 @@ export class WorldEngine {
   private clickMarker!: THREE.Mesh;
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
+  private tmpVec = new THREE.Vector3();
   // Intimate miniature-diorama camera distance (zoomable 6.2 .. 18.0)
   private cameraDistance = 9.8;
 
@@ -859,15 +860,18 @@ export class WorldEngine {
       let targetRotY = c.lockFacing ? 0 : Math.atan2(camX - wp.x, camZ - wp.z);
       let targetOpacity = 1.0;
 
-      // Turn objects edge-on out of the way when they stand between the player and the camera
-      if (c.canTurnAside && wp.z > playerZ + 0.35 && wp.z < camZ - 0.35) {
-        const halfBlockWidth = Math.max(0.85, c.height * 0.48 + 0.65);
-        const dx = wp.x - playerX;
-        if (Math.abs(dx) < halfBlockWidth) {
-          // Part left objects to the left and right objects to the right like storybook stage flats
-          const side = dx >= 0 ? -1 : 1;
-          targetRotY = side * 1.38;
-          targetOpacity = 0.42;
+      // Only turn objects aside when their base sits below the bottom edge of the camera viewport
+      // (so only tall canopies/roofs poking up from off-screen part out of the player's way)
+      if (c.canTurnAside && wp.z > playerZ + 0.35 && wp.z < camZ - 0.15) {
+        this.tmpVec.set(wp.x, wp.y, wp.z).project(this.camera);
+        if (this.tmpVec.y < -0.96) {
+          const halfBlockWidth = Math.max(1.0, c.height * 0.55 + 0.75);
+          const dx = wp.x - playerX;
+          if (Math.abs(dx) < halfBlockWidth) {
+            const side = dx >= 0 ? -1 : 1;
+            targetRotY = side * 1.42;
+            targetOpacity = 0.32;
+          }
         }
       }
 
