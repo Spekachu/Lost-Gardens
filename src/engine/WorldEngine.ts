@@ -860,17 +860,20 @@ export class WorldEngine {
       let targetRotY = c.lockFacing ? 0 : Math.atan2(camX - wp.x, camZ - wp.z);
       let targetOpacity = 1.0;
 
-      // Only turn objects aside when their base sits below the bottom edge of the camera viewport
-      // (so only tall canopies/roofs poking up from off-screen part out of the player's way)
-      if (c.canTurnAside && wp.z > playerZ + 0.35 && wp.z < camZ - 0.15) {
-        this.tmpVec.set(wp.x, wp.y, wp.z).project(this.camera);
-        if (this.tmpVec.y < -0.96) {
-          const halfBlockWidth = Math.max(1.0, c.height * 0.55 + 0.75);
+      // Smoothly turn aside and fade away as an object's lower half slips below the viewport bottom
+      if (c.canTurnAside && wp.z > playerZ + 0.35 && wp.z < camZ) {
+        this.tmpVec.set(wp.x, wp.y + c.height * 0.45, wp.z).project(this.camera);
+        // Ramp smoothly from 0 (midpoint at -0.55 NDC) to 1 (midpoint past -1.15 NDC)
+        const rawT = (-0.55 - this.tmpVec.y) / 0.6;
+        if (rawT > 0) {
+          const halfBlockWidth = Math.max(1.2, c.height * 0.6 + 0.9);
           const dx = wp.x - playerX;
-          if (Math.abs(dx) < halfBlockWidth) {
+          const horizFade = 1 - THREE.MathUtils.clamp(Math.abs(dx) / halfBlockWidth, 0, 1);
+          const t = THREE.MathUtils.smoothstep(Math.min(1, rawT), 0, 1) * horizFade;
+          if (t > 0.01) {
             const side = dx >= 0 ? -1 : 1;
-            targetRotY = side * 1.42;
-            targetOpacity = 0.32;
+            targetRotY = THREE.MathUtils.lerp(targetRotY, side * 1.2, t);
+            targetOpacity = Math.max(0, 1 - t * 1.15);
           }
         }
       }
@@ -879,6 +882,7 @@ export class WorldEngine {
       if (Math.abs(c.cardMat.opacity - targetOpacity) > 0.005) {
         c.cardMat.opacity = THREE.MathUtils.lerp(c.cardMat.opacity, targetOpacity, turnLerp);
       }
+      c.card.visible = c.cardMat.opacity > 0.03;
 
       if (Math.abs(c.facing - c.targetFacing) > 0.005) {
         c.facing = THREE.MathUtils.lerp(c.facing, c.targetFacing, flipLerp);
