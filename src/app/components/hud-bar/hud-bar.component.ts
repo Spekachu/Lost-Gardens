@@ -68,7 +68,7 @@ import { ForestSenseLens } from '../../../engine/types';
           <button
             type="button"
             (click)="state.advanceSeason()"
-            class="hud-pill px-3.5 py-2 text-xs font-semibold text-[#f4c97a] hover:bg-[#2a3f30] transition-colors"
+            class="hud-pill px-3.5 py-2 text-xs font-semibold text-[#f4c97a] hover:bg-[#2a3f30] transition-colors cursor-pointer"
             title="Advance to the next season to watch plants grow and fruit"
           >
             Next Season →
@@ -77,11 +77,40 @@ import { ForestSenseLens } from '../../../engine/types';
           <button
             type="button"
             (click)="state.toggleJournal()"
-            class="hud-pill px-3.5 py-2 text-xs font-semibold text-[#f6f1e7] hover:bg-[#2a3f30] transition-colors"
+            class="hud-pill px-3.5 py-2 text-xs font-semibold text-[#f6f1e7] hover:bg-[#2a3f30] transition-colors cursor-pointer"
           >
             Field Journal
           </button>
+
+          <button
+            type="button"
+            (click)="state.toggleSound()"
+            class="hud-pill px-3 py-2 text-xs font-semibold transition-colors cursor-pointer"
+            [class]="state.soundEnabled() ? 'text-[#8ce09d]' : 'text-[#c8d8c5]/75 hover:text-[#f6f1e7]'"
+            [title]="state.soundEnabled() ? 'Mute ambient woodland soundscape' : 'Enable cozy woodland ambience & chimes'"
+          >
+            {{ state.soundEnabled() ? '🔊 Sound' : '🔇 Sound' }}
+          </button>
         </div>
+
+        <!-- Subtle Clickable Next-Lesson Breadcrumb Pill -->
+        @if (!state.showWelcome() && state.nextLesson(); as lesson) {
+          <div class="w-full flex justify-start">
+            <button
+              type="button"
+              (click)="state.walkToElder(lesson.elderId)"
+              class="pointer-events-auto hud-pill px-3 py-1.5 text-[11px] text-[#f6f1e7]/95 hover:bg-[#273e2e] transition-colors flex items-center gap-2 max-w-md text-left cursor-pointer"
+              title="Click to walk over to this Elder"
+            >
+              <span class="w-4 h-4 rounded-full bg-[#e6a82e] text-[#17281d] font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
+                !
+              </span>
+              <span class="truncate">
+                <strong class="text-[#f4c97a]">{{ lesson.elderName }}:</strong> {{ lesson.objective }}
+              </span>
+            </button>
+          </div>
+        }
       </div>
     }
   `,

@@ -48,6 +48,7 @@ export class WorldEngine {
   private toddlerMeshes: THREE.Group[] = [];
   private toddlerCutouts: CutoutCard[] = [];
   private elderMeshes = new Map<string, THREE.Group>();
+  private elderBadges = new Map<string, { sprite: THREE.Sprite; isDone: boolean }>();
   private plotMeshes: THREE.Mesh[] = [];
   private plotPlantsGroup = new THREE.Group();
   private perimeterGroup = new THREE.Group();
@@ -63,6 +64,11 @@ export class WorldEngine {
   private activeLens: ForestSenseLens = 'off';
   private keys = new Set<string>();
   private moveTarget: THREE.Vector3 | null = null;
+  private pendingInteraction:
+    | { type: 'elder'; id: 'rowan' | 'maren' | 'taro' }
+    | { type: 'plot'; id: string }
+    | { type: 'toddler' }
+    | null = null;
   private clickMarker!: THREE.Mesh;
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
@@ -163,6 +169,58 @@ export class WorldEngine {
     const scaleY = 0.28;
     sprite.scale.set((w / h) * scaleY, scaleY, 1);
     return sprite;
+  }
+
+  private createQuestBadgeSprite(isDone: boolean): THREE.Sprite {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d')!;
+
+    ctx.beginPath();
+    ctx.arc(32, 32, 26, 0, Math.PI * 2);
+    ctx.fillStyle = isDone ? '#2f8a54' : '#e6a82e';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#faf5e8';
+    ctx.stroke();
+
+    ctx.fillStyle = isDone ? '#ffffff' : '#18281c';
+    ctx.font = '800 34px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(isDone ? '✓' : '!', 32, 34);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.42, 0.42, 1);
+    return sprite;
+  }
+
+  private updateElderBadges(): void {
+    const q = this.sim.quests;
+    const statusById: Record<string, boolean> = {
+      rowan: q.rowanGuildComplete,
+      maren: q.marenHarvestComplete,
+      taro: q.taroShadeComplete,
+    };
+
+    for (const [elderId, group] of this.elderMeshes.entries()) {
+      const isDone = !!statusById[elderId];
+      const existing = this.elderBadges.get(elderId);
+      if (existing && existing.isDone === isDone) continue;
+      if (existing) {
+        group.remove(existing.sprite);
+        (existing.sprite.material as THREE.SpriteMaterial).map?.dispose();
+        existing.sprite.material.dispose();
+      }
+      const badge = this.createQuestBadgeSprite(isDone);
+      badge.position.set(0, 2.62, 0);
+      group.add(badge);
+      this.elderBadges.set(elderId, { sprite: badge, isDone });
+    }
   }
 
   private createPaperCutout(options: {
@@ -722,7 +780,21 @@ export class WorldEngine {
   }
 
   private emitSnapshot(): void {
+    this.updateElderBadges();
     this.callbacks.onSnapshot(this.sim.getSnapshot(this.findNearbyTarget()));
+  }
+
+  public walkToElder(elderId: 'rowan' | 'maren' | 'taro'): void {
+    const elder = ELDERS.find((e) => e.id === elderId);
+    if (!elder) return;
+    if (Math.hypot(this.playerMesh.position.x - elder.x, this.playerMesh.position.z - elder.z) < 2.6) {
+      this.callbacks.onInteractElder(elderId);
+      return;
+    }
+    this.moveTarget = new THREE.Vector3(elder.x, 0, elder.z + 1.5);
+    this.pendingInteraction = { type: 'elder', id: elderId };
+    this.clickMarker.position.set(elder.x, 0.06, elder.z + 1.5);
+    this.clickMarker.visible = true;
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -731,6 +803,7 @@ export class WorldEngine {
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
       this.keys.add(key);
       this.moveTarget = null;
+      this.pendingInteraction = null;
       this.clickMarker.visible = false;
     } else if (key === 'e' || key === ' ') {
       e.preventDefault();
@@ -767,15 +840,24 @@ export class WorldEngine {
     if (elderHits.length > 0) {
       let obj: THREE.Object3D | null = elderHits[0].object;
       while (obj && !obj.userData['elderId']) obj = obj.parent;
-      if (obj?.userData['elderId']) {
-        this.callbacks.onInteractElder(obj.userData['elderId']);
+      const elderId = obj?.userData['elderId'] as 'rowan' | 'maren' | 'taro' | undefined;
+      if (elderId) {
+        this.walkToElder(elderId);
         return;
       }
     }
 
     const toddlerHits = this.raycaster.intersectObjects(this.toddlerMeshes, true);
     if (toddlerHits.length > 0) {
-      this.callbacks.onInteractToddlers();
+      const tPos = this.toddlerMeshes[0]?.position;
+      if (tPos && Math.hypot(this.playerMesh.position.x - tPos.x, this.playerMesh.position.z - tPos.z) > 2.6) {
+        this.moveTarget = new THREE.Vector3(tPos.x, 0, tPos.z + 1.3);
+        this.pendingInteraction = { type: 'toddler' };
+        this.clickMarker.position.set(tPos.x, 0.06, tPos.z + 1.3);
+        this.clickMarker.visible = true;
+      } else {
+        this.callbacks.onInteractToddlers();
+      }
       return;
     }
 
@@ -783,18 +865,31 @@ export class WorldEngine {
     if (groundHits.length > 0) {
       const pt = groundHits[0].point;
       if (Math.hypot(pt.x, pt.z) < 22.0) {
+        this.pendingInteraction = null;
         this.moveTarget = new THREE.Vector3(pt.x, 0, pt.z);
         this.clickMarker.position.set(pt.x, 0.06, pt.z);
         this.clickMarker.visible = true;
 
         for (const plot of this.sim.plots) {
-          if (Math.hypot(pt.x - plot.x, pt.z - plot.z) < plot.radius + 0.4) {
-            if (
-              Math.hypot(this.playerMesh.position.x - plot.x, this.playerMesh.position.z - plot.z) <
-              plot.radius + 2.4
-            ) {
+          if (Math.hypot(pt.x - plot.x, pt.z - plot.z) < plot.radius + 0.45) {
+            const playerDist = Math.hypot(
+              this.playerMesh.position.x - plot.x,
+              this.playerMesh.position.z - plot.z
+            );
+            if (playerDist < plot.radius + 2.4) {
               this.callbacks.onInteractPlot(plot.id);
+            } else {
+              // Auto-walk right up to the clicked plot and open it on arrival
+              const ang = Math.atan2(this.playerMesh.position.z - plot.z, this.playerMesh.position.x - plot.x);
+              const stopR = plot.radius + 1.0;
+              this.moveTarget = new THREE.Vector3(
+                plot.x + Math.cos(ang) * stopR,
+                0,
+                plot.z + Math.sin(ang) * stopR
+              );
+              this.pendingInteraction = { type: 'plot', id: plot.id };
             }
+            break;
           }
         }
       }
@@ -925,9 +1020,20 @@ export class WorldEngine {
       const toX = this.moveTarget.x - this.playerMesh.position.x;
       const toZ = this.moveTarget.z - this.playerMesh.position.z;
       const dist = Math.hypot(toX, toZ);
-      if (dist < 0.25) {
+      if (dist < 0.32) {
         this.moveTarget = null;
         this.clickMarker.visible = false;
+        if (this.pendingInteraction) {
+          const pending = this.pendingInteraction;
+          this.pendingInteraction = null;
+          if (pending.type === 'elder') {
+            this.callbacks.onInteractElder(pending.id);
+          } else if (pending.type === 'plot') {
+            this.callbacks.onInteractPlot(pending.id);
+          } else if (pending.type === 'toddler') {
+            this.callbacks.onInteractToddlers();
+          }
+        }
       } else {
         dx = toX / dist;
         dz = toZ / dist;
@@ -1023,6 +1129,13 @@ export class WorldEngine {
       if (card) {
         card.rotation.z = Math.sin(elapsed * 1.4 + seed) * 0.028;
       }
+    }
+
+    // Gentle bob on floating Elder quest badges (! / ✓)
+    let badgeIdx = 0;
+    for (const entry of this.elderBadges.values()) {
+      entry.sprite.position.y = 2.62 + Math.sin(elapsed * 2.6 + badgeIdx * 1.1) * 0.08;
+      badgeIdx++;
     }
 
     // Floating sunlit pollen / fireflies

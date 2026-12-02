@@ -11,14 +11,29 @@ import { GameStateService } from '../../services/game-state.service';
       <div class="fixed inset-x-0 bottom-5 z-30 flex justify-center px-4 pointer-events-none">
         <div class="pointer-events-auto parchment-panel max-w-xl w-full p-5 sm:p-6">
           <div class="flex items-start justify-between gap-4">
-            <div>
-              <h2 class="font-display text-xl font-bold text-[#22442c]">{{ dlg.speakerName }}</h2>
-              <p class="font-mono text-xs text-[#6b5a45]">{{ dlg.speakerTitle }}</p>
+            <div class="flex items-center gap-3 min-w-0">
+              @if (dlg.portraitIds?.length) {
+                <div class="flex -space-x-2 shrink-0">
+                  @for (pid of dlg.portraitIds; track pid) {
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#efe7d8] border border-[#d6c6a8] p-1 flex items-center justify-center shadow-sm overflow-hidden">
+                      <img
+                        [src]="'assets/cutouts/' + pid + '.png'"
+                        [alt]="dlg.speakerName"
+                        class="w-full h-full object-contain"
+                      />
+                    </div>
+                  }
+                </div>
+              }
+              <div class="min-w-0">
+                <h2 class="font-display text-xl font-bold text-[#22442c] truncate">{{ dlg.speakerName }}</h2>
+                <p class="font-mono text-xs text-[#6b5a45] truncate">{{ dlg.speakerTitle }}</p>
+              </div>
             </div>
             <button
               type="button"
               (click)="state.closePanels()"
-              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#e8dfce] hover:bg-[#dcd0ba] text-[#2c241b] transition-colors"
+              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#e8dfce] hover:bg-[#dcd0ba] text-[#2c241b] transition-colors shrink-0 cursor-pointer"
             >
               Close
             </button>

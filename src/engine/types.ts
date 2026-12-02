@@ -93,6 +93,7 @@ export interface QuestProgress {
 export interface ActiveDialogue {
   speakerName: string;
   speakerTitle: string;
+  portraitIds?: string[];
   lines: string[];
   wisdomQuote?: string;
   questHint?: string;

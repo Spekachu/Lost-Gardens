@@ -66,11 +66,12 @@ import { GardenPlot, SpeciesDef } from '../../../engine/types';
             } @else {
               <div class="flex flex-wrap gap-1.5">
                 @for (plant of plot.plants; track plant.uid) {
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-[#d6c9b2] text-xs">
-                    <span
-                      class="w-2 h-2 rounded-full"
-                      [style.backgroundColor]="speciesMap[plant.speciesId].accentColor"
-                    ></span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/85 border border-[#d6c9b2] text-xs">
+                    <img
+                      [src]="'assets/cutouts/' + plant.speciesId + '.png'"
+                      [alt]="speciesMap[plant.speciesId].name"
+                      class="w-5 h-5 object-contain shrink-0"
+                    />
                     <span class="font-medium">{{ speciesMap[plant.speciesId].name }}</span>
                     <span class="font-mono text-[10px] text-[#5c4e3c]">{{ plant.health }}%</span>
                   </span>
@@ -103,23 +104,32 @@ import { GardenPlot, SpeciesDef } from '../../../engine/types';
                   type="button"
                   [disabled]="alreadyHere"
                   (click)="state.plantSpecies(plot.id, spec.id)"
-                  class="w-full text-left p-2.5 rounded-xl border transition-colors"
+                  class="w-full text-left p-2.5 rounded-xl border transition-colors flex items-start gap-2.5"
                   [class]="
                     alreadyHere
                       ? 'bg-[#ebe3d3]/60 border-[#ded3be] opacity-55 cursor-not-allowed'
-                      : 'bg-white/80 border-[#d6c9b2] hover:border-[#3f6a45] hover:bg-white'
+                      : 'bg-white/80 border-[#d6c9b2] hover:border-[#3f6a45] hover:bg-white cursor-pointer'
                   "
                 >
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-semibold text-xs text-[#22442c]">{{ spec.name }}</span>
-                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#efe7d8] text-[#5c4e3c]">
-                      L{{ spec.layerOrder }} · {{ layerMeta[spec.layer].label }}
-                    </span>
+                  <div class="w-10 h-10 rounded-lg bg-[#f3ecde] border border-[#dfd2bc] p-0.5 shrink-0 flex items-center justify-center">
+                    <img
+                      [src]="'assets/cutouts/' + spec.id + '.png'"
+                      [alt]="spec.name"
+                      class="w-full h-full object-contain"
+                    />
                   </div>
-                  <p class="text-[11px] text-[#5d4f3d] mt-1 leading-snug">{{ spec.shortTip }}</p>
-                  <p class="text-[10px] font-mono text-[#3f6a45] mt-1">
-                    {{ getSuitabilityHint(plot, spec) }}
-                  </p>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-xs text-[#22442c]">{{ spec.name }}</span>
+                      <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#efe7d8] text-[#5c4e3c] shrink-0">
+                        L{{ spec.layerOrder }} · {{ layerMeta[spec.layer].label }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-[#5d4f3d] mt-1 leading-snug">{{ spec.shortTip }}</p>
+                    <p class="text-[10px] font-mono text-[#3f6a45] mt-1">
+                      {{ getSuitabilityHint(plot, spec) }}
+                    </p>
+                  </div>
                 </button>
               }
             </div>
