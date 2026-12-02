@@ -21,6 +21,7 @@ interface CutoutCard {
   targetFacing: number;
   baseScaleY: number;
   baseCardY: number;
+  lockFacing: boolean;
 }
 
 export class WorldEngine {
@@ -167,9 +168,10 @@ export class WorldEngine {
     tint?: number;
     label?: string;
     isRipe?: boolean;
+    lockFacing?: boolean;
   }): { group: THREE.Group; cutout: CutoutCard } {
     const group = new THREE.Group();
-    const { id, height, tint = 0xffffff, label, isRipe = false } = options;
+    const { id, height, tint = 0xffffff, label, isRipe = false, lockFacing = false } = options;
 
     // Soft watercolor ground contact shadow
     const shadowR = options.shadowRadius ?? Math.max(0.32, height * 0.25);
@@ -230,6 +232,7 @@ export class WorldEngine {
       targetFacing: 1,
       baseScaleY: 1,
       baseCardY: height * 0.5,
+      lockFacing,
     };
 
     return { group, cutout };
@@ -369,17 +372,18 @@ export class WorldEngine {
   }
 
   private buildVillageAndCharacters(): void {
-    // Three hand-painted watercolor woodland cottages around the clearing
+    // Three hand-painted watercolor woodland cottages framing the clearing (well clear of all 4 garden plots)
     const hutPositions: Array<[number, number, number]> = [
-      [-2.8, -6.2, 4.6],
-      [4.5, -6.4, 4.4],
-      [9.6, 0.4, 4.5],
+      [-1.8, -10.0, 4.6],
+      [3.2, -10.4, 4.4],
+      [11.8, 0.4, 4.5],
     ];
     for (const [x, z, h] of hutPositions) {
       const { group, cutout } = this.createPaperCutout({
         id: 'cottage',
         height: h,
         shadowRadius: 1.9,
+        lockFacing: true,
       });
       group.position.set(x, 0, z);
       this.scene.add(group);
@@ -391,6 +395,7 @@ export class WorldEngine {
       id: 'hearth',
       height: 2.05,
       shadowRadius: 1.0,
+      lockFacing: true,
     });
     hearthBuilt.group.position.set(0.5, 0, -0.5);
     this.scene.add(hearthBuilt.group);
@@ -524,6 +529,7 @@ export class WorldEngine {
         height,
         shadowRadius: 1.5,
         tint: foliageTint,
+        lockFacing: true,
       });
       group.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
       this.perimeterGroup.add(group);
@@ -824,8 +830,10 @@ export class WorldEngine {
     const flipLerp = 1 - Math.exp(-14 * dt);
 
     const updateOne = (c: CutoutCard) => {
-      const wp = c.worldGroup.position;
-      c.card.rotation.y = Math.atan2(camX - wp.x, camZ - wp.z);
+      if (!c.lockFacing) {
+        const wp = c.worldGroup.position;
+        c.card.rotation.y = Math.atan2(camX - wp.x, camZ - wp.z);
+      }
       if (Math.abs(c.facing - c.targetFacing) > 0.005) {
         c.facing = THREE.MathUtils.lerp(c.facing, c.targetFacing, flipLerp);
         // Avoid zero-scale flash during Paper-Mario flip
