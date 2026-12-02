@@ -16,12 +16,15 @@ export interface EngineCallbacks {
 
 interface CutoutCard {
   card: THREE.Mesh;
+  cardMat: THREE.MeshBasicMaterial;
   worldGroup: THREE.Group;
+  height: number;
   facing: number; // +1 or -1 for Paper-Mario horizontal flip
   targetFacing: number;
   baseScaleY: number;
   baseCardY: number;
   lockFacing: boolean;
+  canTurnAside: boolean;
 }
 
 export class WorldEngine {
@@ -169,9 +172,18 @@ export class WorldEngine {
     label?: string;
     isRipe?: boolean;
     lockFacing?: boolean;
+    canTurnAside?: boolean;
   }): { group: THREE.Group; cutout: CutoutCard } {
     const group = new THREE.Group();
-    const { id, height, tint = 0xffffff, label, isRipe = false, lockFacing = false } = options;
+    const {
+      id,
+      height,
+      tint = 0xffffff,
+      label,
+      isRipe = false,
+      lockFacing = false,
+      canTurnAside = true,
+    } = options;
 
     // Soft watercolor ground contact shadow
     const shadowR = options.shadowRadius ?? Math.max(0.32, height * 0.25);
@@ -210,13 +222,17 @@ export class WorldEngine {
       map: tex,
       color: tint,
       transparent: true,
+      opacity: 1.0,
       alphaTest: 0.18,
       side: THREE.DoubleSide,
     });
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height), cardMat);
+    // Shift geometry up by height/2 so the transform origin sits at bottom-center (roots/feet)
+    const cardGeo = new THREE.PlaneGeometry(height, height);
+    cardGeo.translate(0, height * 0.5, 0);
+    const card = new THREE.Mesh(cardGeo, cardMat);
     card.name = 'cutout_card';
     card.rotation.order = 'YXZ';
-    card.position.y = height * 0.5;
+    card.position.y = 0;
     group.add(card);
 
     if (label) {
@@ -227,12 +243,15 @@ export class WorldEngine {
 
     const cutout: CutoutCard = {
       card,
+      cardMat,
       worldGroup: group,
+      height,
       facing: 1,
       targetFacing: 1,
       baseScaleY: 1,
-      baseCardY: height * 0.5,
+      baseCardY: 0,
       lockFacing,
+      canTurnAside,
     };
 
     return { group, cutout };
@@ -410,6 +429,7 @@ export class WorldEngine {
       id: 'player',
       height: 1.65,
       shadowRadius: 0.42,
+      canTurnAside: false,
     });
     this.playerMesh = playerBuilt.group;
     this.playerCutout = playerBuilt.cutout;
@@ -424,6 +444,7 @@ export class WorldEngine {
         height: 1.95,
         shadowRadius: 0.48,
         label: elder.name,
+        canTurnAside: false,
       });
       group.position.set(elder.x, 0, elder.z);
       group.userData = { elderId: elder.id };
@@ -444,6 +465,7 @@ export class WorldEngine {
         height: 1.15,
         shadowRadius: 0.34,
         label: t.name,
+        canTurnAside: false,
       });
       group.position.set(t.x, 0, t.z);
       group.userData = { isToddler: true };
@@ -759,7 +781,7 @@ export class WorldEngine {
     const groundHits = this.raycaster.intersectObject(this.groundMesh);
     if (groundHits.length > 0) {
       const pt = groundHits[0].point;
-      if (Math.hypot(pt.x, pt.z) < 15.2) {
+      if (Math.hypot(pt.x, pt.z) < 22.0) {
         this.moveTarget = new THREE.Vector3(pt.x, 0, pt.z);
         this.clickMarker.position.set(pt.x, 0.06, pt.z);
         this.clickMarker.visible = true;
@@ -827,13 +849,33 @@ export class WorldEngine {
   private orientCutoutsToCamera(dt: number): void {
     const camX = this.camera.position.x;
     const camZ = this.camera.position.z;
+    const playerX = this.playerMesh.position.x;
+    const playerZ = this.playerMesh.position.z;
     const flipLerp = 1 - Math.exp(-14 * dt);
+    const turnLerp = 1 - Math.exp(-9 * dt);
 
     const updateOne = (c: CutoutCard) => {
-      if (!c.lockFacing) {
-        const wp = c.worldGroup.position;
-        c.card.rotation.y = Math.atan2(camX - wp.x, camZ - wp.z);
+      const wp = c.worldGroup.position;
+      let targetRotY = c.lockFacing ? 0 : Math.atan2(camX - wp.x, camZ - wp.z);
+      let targetOpacity = 1.0;
+
+      // Turn objects edge-on out of the way when they stand between the player and the camera
+      if (c.canTurnAside && wp.z > playerZ + 0.35 && wp.z < camZ - 0.35) {
+        const halfBlockWidth = Math.max(0.85, c.height * 0.48 + 0.65);
+        const dx = wp.x - playerX;
+        if (Math.abs(dx) < halfBlockWidth) {
+          // Part left objects to the left and right objects to the right like storybook stage flats
+          const side = dx >= 0 ? -1 : 1;
+          targetRotY = side * 1.38;
+          targetOpacity = 0.42;
+        }
       }
+
+      c.card.rotation.y = THREE.MathUtils.lerp(c.card.rotation.y, targetRotY, turnLerp);
+      if (Math.abs(c.cardMat.opacity - targetOpacity) > 0.005) {
+        c.cardMat.opacity = THREE.MathUtils.lerp(c.cardMat.opacity, targetOpacity, turnLerp);
+      }
+
       if (Math.abs(c.facing - c.targetFacing) > 0.005) {
         c.facing = THREE.MathUtils.lerp(c.facing, c.targetFacing, flipLerp);
         // Avoid zero-scale flash during Paper-Mario flip
@@ -888,7 +930,7 @@ export class WorldEngine {
     if (isMoving) {
       const nextX = this.playerMesh.position.x + dx * speed * dt;
       const nextZ = this.playerMesh.position.z + dz * speed * dt;
-      if (Math.hypot(nextX, nextZ) < 14.8) {
+      if (Math.hypot(nextX, nextZ) < 22.0) {
         this.playerMesh.position.x = nextX;
         this.playerMesh.position.z = nextZ;
       }
