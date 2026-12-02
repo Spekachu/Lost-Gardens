@@ -212,6 +212,8 @@ export class WorldEngine {
       side: THREE.DoubleSide,
     });
     const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height), cardMat);
+    card.name = 'cutout_card';
+    card.rotation.order = 'YXZ';
     card.position.y = height * 0.5;
     group.add(card);
 
@@ -956,10 +958,13 @@ export class WorldEngine {
       this.hearthLight.intensity = 2.1 + Math.sin(elapsed * 9.5) * 0.35;
     }
 
-    // Gentle storybook breeze sway on garden plants
+    // Gentle storybook breeze sway on the upright plant cutout only (keeps ground shadow & ripe ring flat)
     for (const child of this.plotPlantsGroup.children) {
       const seed = (child.userData['swaySeed'] as number) || 0;
-      child.rotation.z = Math.sin(elapsed * 1.4 + seed) * 0.025;
+      const card = child.getObjectByName('cutout_card');
+      if (card) {
+        card.rotation.z = Math.sin(elapsed * 1.4 + seed) * 0.028;
+      }
     }
 
     // Floating sunlit pollen / fireflies
